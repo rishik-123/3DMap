@@ -12,60 +12,60 @@ export interface JourneyStage {
 export const VISITOR_JOURNEY_STAGES: readonly JourneyStage[] = [
   {
     number: 1,
-    title: 'Breakfast & Coffee',
-    instruction: 'Have your breakfast and coffee first.',
+    title: 'Entry in Saifee Masjid Marol Premises',
+    instruction: 'Arrive at Saifee Masjid Marol and enter the masjid premises calmly following on-site guidance.',
   },
   {
     number: 2,
-    title: 'Freshen Up',
-    instruction: 'Freshen up before you go in.',
+    title: 'ITS Scan',
+    instruction: 'Proceed to the counter and scan your ITS card for verification.',
   },
   {
     number: 3,
-    title: 'ITS Scan',
-    instruction: 'Scan your ITS card at the counter.',
+    title: 'Medical Checkup',
+    instruction: 'Complete your routine medical checkup at the designated health counter.',
   },
   {
     number: 4,
-    title: 'Collect Your Stickers',
-    instruction: 'Collect your stickers after scanning.',
+    title: 'Collect Vajebaat Stickers',
+    instruction: 'Collect your Vajebaat stickers after completing your ITS scan and checkup.',
   },
   {
     number: 5,
-    title: 'Enter the Sehen',
-    instruction: 'Enter the Sehen area.',
+    title: 'Breakfast and Refreshments',
+    instruction: 'Have your breakfast and refreshments before proceeding further.',
   },
   {
     number: 6,
-    title: 'Be Seated & Wait',
-    instruction: 'Be seated and wait for your turn.',
+    title: 'Wait for Your Turn for Collection of Tashreef Stickers in Mawaid',
+    instruction: 'Proceed to Mawaid, be seated comfortably, and wait for your turn to collect your Tashreef stickers.',
   },
   {
     number: 7,
-    title: 'Araz Your DD & Cheque',
-    instruction: 'When your turn comes, make araz of your DD and cheque.',
+    title: 'Submit Your DD or Cheque and 1449H Takhmeen Card',
+    instruction: 'When your turn comes, submit your DD or cheque along with your 1449H Takhmeen card.',
     important: true,
   },
   {
     number: 8,
-    title: 'Collect Your Takhmeen Card & Tashreef Stickers',
-    instruction: 'Collect your Takhmeen card and Tashreef stickers. Please do not forget this.',
+    title: 'Collect Your Tashreef Stickers',
+    instruction: 'Collect your Tashreef stickers carefully after submission. Please do not forget this.',
     important: true,
   },
   {
     number: 9,
-    title: 'Hawaij',
-    instruction: 'Be seated again. If you wish, submit your Hawaij to Huzurala TUS.',
+    title: 'Hawaij Araz if Any in Huzurala TUS',
+    instruction: 'If you have any Hawaij, prepare and submit your Hawaij araz to Huzurala TUS.',
   },
   {
     number: 10,
-    title: 'Vajebaat Araz',
-    instruction: 'Wait patiently for Maula TUS. Do your Vajebaat araz as per the nizaam.',
+    title: 'Wait for Your Turn in Mawaid for Vajebaat Araz',
+    instruction: 'Be seated patiently in Mawaid and await your turn for Vajebaat araz.',
   },
   {
     number: 11,
-    title: 'Takhmeen for 1449 H',
-    instruction: 'Do your Takhmeen for next year, 1449 H.',
+    title: 'Araz Vajebaat in Huzurala TUS as per Nizaam',
+    instruction: 'When called, proceed respectfully and do your Vajebaat araz in Huzurala TUS as per the nizaam.',
   },
   {
     number: 12,
@@ -75,12 +75,17 @@ export const VISITOR_JOURNEY_STAGES: readonly JourneyStage[] = [
   {
     number: 13,
     title: 'Niyaaz and Refreshments',
-    instruction: 'After Namaaz, proceed to Niyaaz and refreshments at your respective centre.',
+    instruction: 'Niyaaz and Refreshments in Burj Burhan and Taheri Building in Saifee Park. 50m from Masjid (1 Min Walk).',
   },
   {
     number: 14,
-    title: 'Departure',
-    instruction: 'Proceed towards your respective destination.',
+    title: 'Vajebaat Takhmeen for 1449H in Sadaat Kiraam',
+    instruction: 'Complete your Vajebaat Takhmeen for 1449H in Sadaat Kiraam.',
+  },
+  {
+    number: 15,
+    title: 'Departure Towards Your Destination',
+    instruction: 'Conclude your visit smoothly and proceed towards your respective destination.',
   },
 ];
 
@@ -204,7 +209,7 @@ export function VisitorJourneyStory({
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-5 sm:py-7">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-4 sm:py-5">
           {view === 'opening' && (
             <div
               className="flex flex-col items-center text-center max-w-lg mx-auto motion-safe:animate-[fadeIn_280ms_ease-out]"
@@ -212,7 +217,7 @@ export function VisitorJourneyStory({
             >
               <JourneyIllustration stage="hero" className="mb-5" />
               <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A7B3E]">
-                Fourteen Stages · Saifee Masjid
+                Fifteen Stages · Saifee Masjid Marol
               </p>
               <h1 className="mt-2 font-serif text-2xl sm:text-3xl font-semibold leading-tight text-[#163329]">
                 Your Journey, Step by Step
@@ -253,7 +258,7 @@ export function VisitorJourneyStory({
               className="flex flex-col items-center text-center max-w-lg mx-auto motion-safe:transition-opacity motion-safe:duration-300"
               data-testid="journey-story-screen"
             >
-              <JourneyIllustration stage={stage.number} className="mb-5" />
+              <JourneyIllustration stage={stage.number} className="mb-3.5" />
 
               <p
                 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A7B3E]"
