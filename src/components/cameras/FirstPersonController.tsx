@@ -50,11 +50,16 @@ export function FirstPersonController({
   const isGroundedRef = useRef(true);
   const lastReportRef = useRef({ x: 0, z: 0, heading: 0, time: 0 });
   const nearbyRef = useRef<Landmark | null>(null);
+  const onPlayerMoveRef = useRef(onPlayerMove);
   const forwardRef = useRef(new THREE.Vector3());
   const rightRef = useRef(new THREE.Vector3());
   const moveDirRef = useRef(new THREE.Vector3());
   const upRef = useRef(new THREE.Vector3(0, 1, 0));
   const isTouchDevice = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+
+  useEffect(() => {
+    onPlayerMoveRef.current = onPlayerMove;
+  }, [onPlayerMove]);
 
   // Set spawn position when entering first-person or teleporting to a starting point
   useEffect(() => {
@@ -66,8 +71,8 @@ export function FirstPersonController({
     velocityRef.current.set(0, 0, 0);
     verticalVelRef.current = 0;
     isGroundedRef.current = true;
-    onPlayerMove(safeX, safeZ, spawnHeadingDeg);
-  }, [enabled, spawnSignal, spawnPosition, spawnHeadingDeg, camera, onPlayerMove]);
+    onPlayerMoveRef.current(safeX, safeZ, spawnHeadingDeg);
+  }, [enabled, spawnSignal, spawnPosition, spawnHeadingDeg, camera]);
 
   useEffect(() => {
     if (!enabled || paused) {

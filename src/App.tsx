@@ -6,13 +6,13 @@ import {
   type PhoneStartPosition,
 } from './components/ui/CameraNavigationSetup';
 import { MobileStreetWalkControls } from './components/ui/MobileStreetWalkControls';
-import { BUILDINGS } from './data/buildings';
+import { BUILDINGS, NAVIGABLE_BUILDING_IDS } from './data/buildings';
 import { LANDMARKS } from './data/landmarks';
 import type {
   CameraMode,
+  BuildingFootprint,
   Landmark,
   LayerVisibility,
-  RouteResult,
 } from './types/map';
 import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
 import { setOsmColliders } from './utils/collision';
@@ -42,6 +42,7 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { ContactsModal } from './components/ui/ContactsModal';
+import { ShuttleServiceModal } from './components/ui/ShuttleServiceModal';
 import { Minimap } from './components/ui/Minimap';
 import { VisitorJourneyStory } from './components/journey/VisitorJourneyStory';
 import {
@@ -79,6 +80,31 @@ const INITIAL_GROUND_VISIBLE =
 
 const DEFAULT_STREET_SPAWN: [number, number, number] = [5, 0, 53];
 
+function findBuildingApproachPoint(
+  building: BuildingFootprint,
+  from: [number, number],
+): [number, number] {
+  const [centerX, , centerZ] = building.position;
+  const cos = Math.cos(building.rotationY);
+  const sin = Math.sin(building.rotationY);
+  const dx = from[0] - centerX;
+  const dz = from[1] - centerZ;
+  const localX = dx * cos - dz * sin;
+  const localZ = dx * sin + dz * cos;
+  const distance = Math.hypot(localX, localZ);
+  if (distance < 0.001) return [centerX, centerZ + building.size[2] / 2 + 1.5];
+
+  const xScale = Math.abs(localX) > 0.001 ? building.size[0] / 2 / Math.abs(localX) : Infinity;
+  const zScale = Math.abs(localZ) > 0.001 ? building.size[2] / 2 / Math.abs(localZ) : Infinity;
+  const scale = Math.min(xScale, zScale);
+  const entryX = localX * scale + (localX / distance) * 1.5;
+  const entryZ = localZ * scale + (localZ / distance) * 1.5;
+  return [
+    centerX + entryX * cos + entryZ * sin,
+    centerZ - entryX * sin + entryZ * cos,
+  ];
+}
+
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [osmWorld, setOsmWorld] = useState<OsmWorldData | null>(null);
@@ -104,8 +130,6 @@ export function App() {
   const [cameraNavigationDestination, setCameraNavigationDestination] = useState<Landmark | null>(null);
   const [cameraNavigationStart, setCameraNavigationStart] = useState<PhoneStartPosition | null>(null);
   const [cameraNavigationStream, setCameraNavigationStream] = useState<MediaStream | null>(null);
-  const [cameraNavigationRoute, setCameraNavigationRoute] = useState<RouteResult | null>(null);
-  const [dynamicLandmarks, setDynamicLandmarks] = useState<Landmark[]>([]);
   const [cameraSetupOpen, setCameraSetupOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -136,8 +160,11 @@ export function App() {
   ]);
   const [headingDeg, setHeadingDeg] = useState<number>(0);
   const [nearbyLandmark, setNearbyLandmark] = useState<Landmark | null>(null);
+  const [routeReachedToast, setRouteReachedToast] = useState<{ id: string; name: string } | null>(null);
+  const routeReachedLandmarkRef = useRef<string | null>(null);
 
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [shuttleOpen, setShuttleOpen] = useState(false);
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [journeyNearby, setJourneyNearby] = useState(false);
   const [journeyStageIndex, setJourneyStageIndex] = useState(0);
@@ -212,14 +239,19 @@ export function App() {
     };
   }, []);
 
-  const activeLandmarks = useMemo(
-    () => (dynamicLandmarks.length > 0 ? [...(osmWorld?.landmarks ?? LANDMARKS), ...dynamicLandmarks] : osmWorld?.landmarks ?? LANDMARKS),
-    [osmWorld, dynamicLandmarks],
-  );
+  const activeLandmarks = useMemo(() => osmWorld?.landmarks ?? LANDMARKS, [osmWorld]);
   const currentRoadNodeId = useMemo(
     () => findNearestNodeId(playerPos[0], playerPos[1]),
     [playerPos],
   );
+  useEffect(() => {
+    routeReachedLandmarkRef.current = null;
+  }, [routeDestId]);
+  useEffect(() => {
+    if (!routeReachedToast) return;
+    const timeout = window.setTimeout(() => setRouteReachedToast(null), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [routeReachedToast]);
   const saifeeMasjidId = useMemo(() => {
     const found = activeLandmarks.find((l) => /saifee masjid/i.test(l.name));
     return found?.id ?? 'LANDMARK_Saifee_Masjid_PROXY';
@@ -299,8 +331,40 @@ export function App() {
   const activeRoute = useMemo(() => {
     if (!routeDestId) return null;
     const endLm = activeLandmarks.find((l) => l.id === routeDestId);
-    if (!endLm || endLm.routing === 'area-label' || endLm.routing === 'no-road-link') return null;
-    return findShortestRoute(effectiveOriginNodeId, endLm.nearestNodeId);
+    if (endLm) {
+      if (endLm.routing === 'no-road-link' || (endLm.routing === 'area-label' && endLm.category !== 'mohalla')) return null;
+      return findShortestRoute(effectiveOriginNodeId, endLm.nearestNodeId);
+    }
+    const endBld = BUILDINGS.find((b) => b.id === routeDestId);
+    if (endBld) {
+      const roadRoute = findShortestRoute(
+        effectiveOriginNodeId,
+        findNearestNodeId(endBld.position[0], endBld.position[2]),
+      );
+      if (!roadRoute) return null;
+
+      const roadEndpoint = roadRoute.points[roadRoute.points.length - 1];
+      const buildingEntry = findBuildingApproachPoint(endBld, roadEndpoint);
+      const accessDistance = Math.hypot(
+        buildingEntry[0] - roadEndpoint[0],
+        buildingEntry[1] - roadEndpoint[1],
+      );
+      return {
+        ...roadRoute,
+        points: [...roadRoute.points, buildingEntry],
+        totalDistanceMeters: roadRoute.totalDistanceMeters + Math.round(accessDistance),
+        steps: [
+          ...roadRoute.steps,
+          {
+            instruction: `Follow the route to the entrance of ${endBld.name}`,
+            streetName: 'Building access',
+            distanceMeters: accessDistance,
+            position: roadEndpoint,
+          },
+        ],
+      };
+    }
+    return null;
   }, [routeDestId, effectiveOriginNodeId, activeLandmarks]);
 
   useEffect(() => {
@@ -372,6 +436,18 @@ export function App() {
           return;
         }
       }
+      const modeledBuilding = BUILDINGS.find((building) => building.id === id);
+      if (modeledBuilding) {
+        const node = getNodeById(findNearestNodeId(modeledBuilding.position[0], modeledBuilding.position[2]));
+        if (node) {
+          setSpawnPosition([node.position[0], 0, node.position[1]]);
+          setSpawnHeadingDeg(0);
+          setSpawnSignal((s) => s + 1);
+          setCameraMode('first-person');
+          if (isTouchDevice) setMinimapVisible(false);
+          return;
+        }
+      }
       const ob = osmWorld?.buildings.find((b) => b.id === id);
       if (ob) {
         const nearId = findNearestNodeId(ob.center[0], ob.center[1]);
@@ -392,8 +468,19 @@ export function App() {
     (id: string) => {
       const lm = activeLandmarks.find((l) => l.id === id);
       if (lm) {
+        if (lm.routing === 'no-road-link') return;
+        if (lm.category === 'mohalla') setRouteOriginId('current-position');
         setRouteDestId(lm.id);
         setShowDirections(true);
+        setLayers((current) => current.routes ? current : { ...current, routes: true });
+        return;
+      }
+      const modeledBuilding = BUILDINGS.find((building) => building.id === id);
+      if (modeledBuilding) {
+        setRouteOriginId('current-position');
+        setRouteDestId(modeledBuilding.id);
+        setShowDirections(true);
+        setLayers((current) => current.routes ? current : { ...current, routes: true });
         return;
       }
       const ob = osmWorld?.buildings.find((b) => b.id === id);
@@ -411,6 +498,7 @@ export function App() {
         }
         setRouteDestId(bestLm.id);
         setShowDirections(true);
+        setLayers((current) => current.routes ? current : { ...current, routes: true });
       }
     },
     [activeLandmarks, osmWorld],
@@ -490,8 +578,34 @@ export function App() {
       setPlayerPos([x, z]);
       setHeadingDeg(heading);
       evaluateProximity(x, z);
+      if (cameraMode !== 'first-person' || !routeDestId || routeReachedLandmarkRef.current === routeDestId) return;
+      const destination = activeLandmarks.find((landmark) => landmark.id === routeDestId);
+      let arrivalPoint: [number, number] | undefined;
+      let arrivalName: string | undefined;
+      let arrivalRadius = 12;
+
+      if (destination?.category === 'mohalla') {
+        const roadNode = getNodeById(destination.nearestNodeId);
+        arrivalPoint = roadNode?.position;
+        arrivalName = destination.name;
+      } else {
+        const building = BUILDINGS.find(
+          (item) => item.id === routeDestId && NAVIGABLE_BUILDING_IDS.some((id) => id === item.id),
+        );
+        const lastRoutePoint = activeRoute?.points[activeRoute.points.length - 1];
+        if (building && lastRoutePoint) {
+          arrivalPoint = lastRoutePoint;
+          arrivalName = building.name;
+          arrivalRadius = 5;
+        }
+      }
+
+      if (arrivalPoint && arrivalName && Math.hypot(x - arrivalPoint[0], z - arrivalPoint[1]) <= arrivalRadius) {
+        routeReachedLandmarkRef.current = routeDestId;
+        setRouteReachedToast({ id: routeDestId, name: arrivalName });
+      }
     },
-    [evaluateProximity],
+    [activeLandmarks, activeRoute, cameraMode, evaluateProximity, routeDestId],
   );
 
   const handleInteractLandmark = useCallback((lm: Landmark) => {
@@ -537,6 +651,7 @@ export function App() {
 
   const overlayOpen =
     contactsOpen ||
+    shuttleOpen ||
     cameraSetupOpen ||
     Boolean(cameraNavigationDestination) ||
     journeyOpen;
@@ -574,7 +689,6 @@ export function App() {
 
         <SearchAndDirections
           landmarks={activeLandmarks}
-          osmBuildings={osmWorld?.buildings}
           selectedId={selectedId}
           routeOriginId={routeOriginId}
           routeDestId={routeDestId}
@@ -583,7 +697,10 @@ export function App() {
           onToggleDirections={() => setShowDirections((v) => !v)}
           onSelectPlace={focusPlace}
           onSetRouteOrigin={setRouteOriginId}
-          onSetRouteDest={setRouteDestId}
+          onSetRouteDest={(id) => {
+            setRouteDestId(id);
+            setLayers((current) => current.routes ? current : { ...current, routes: true });
+          }}
           onResetRoute={() => setRouteDestId('')}
         />
 
@@ -602,13 +719,11 @@ export function App() {
             destination={cameraNavigationDestination}
             startPosition={cameraNavigationStart}
             initialStream={cameraNavigationStream}
-            initialRoute={cameraNavigationRoute}
             onPositionChange={evaluateProximity}
             onClose={() => {
               setCameraNavigationDestination(null);
               setCameraNavigationStart(null);
               setCameraNavigationStream(null);
-              setCameraNavigationRoute(null);
             }}
           />
         )
@@ -618,19 +733,13 @@ export function App() {
           landmarks={activeLandmarks}
           initialDestinationId={routeDestId || selectedId || ''}
           onClose={() => setCameraSetupOpen(false)}
-          onStart={(destination, start, stream, precomputedRoute) => {
-            if (destination.id.startsWith('osm-')) {
-              setDynamicLandmarks((prev) =>
-                prev.some((l) => l.id === destination.id) ? prev : [...prev, destination],
-              );
-            }
+          onStart={(destination, start, stream) => {
             if (destination.routing !== 'no-road-link') {
               setRouteDestId(destination.id);
             }
             setCameraNavigationDestination(destination);
             setCameraNavigationStart(start);
             setCameraNavigationStream(stream);
-            setCameraNavigationRoute(precomputedRoute ?? null);
             setCameraSetupOpen(false);
           }}
         />
@@ -647,6 +756,8 @@ export function App() {
             contactsOpen={contactsOpen}
             onOpenVajebaatProcess={() => setJourneyOpen(true)}
             vajebaatProcessOpen={journeyOpen}
+            onOpenShuttleService={() => setShuttleOpen(true)}
+            shuttleServiceOpen={shuttleOpen}
             onResetAerial={handleResetAerial}
             onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
             onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
@@ -661,6 +772,11 @@ export function App() {
           <ContactsModal
             open={contactsOpen}
             onClose={() => setContactsOpen(false)}
+          />
+
+          <ShuttleServiceModal
+            open={shuttleOpen}
+            onClose={() => setShuttleOpen(false)}
           />
 
           <LandmarkInfoCard
@@ -700,7 +816,7 @@ export function App() {
           <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-20">
             <div className="w-2 h-2 rounded-full bg-white/80 ring-2 ring-slate-900/60" />
           </div>
-          {nearbyLandmark && (
+          {nearbyLandmark && !routeReachedToast && (
             <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-2 rounded-full bg-slate-900/90 border border-emerald-500/50 text-white text-xs font-semibold shadow-xl flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               <span>
@@ -711,6 +827,11 @@ export function App() {
             </div>
           )}
         </>
+      )}
+      {cameraMode === 'first-person' && routeReachedToast?.id === routeDestId && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-2 rounded-full bg-slate-900/90 border border-emerald-500/50 text-white text-xs font-semibold shadow-xl" role="status" data-testid="route-reached-toast">
+          Reached <strong>{routeReachedToast.name}</strong>
+        </div>
       )}
 
       {cameraMode === 'first-person' && !isPointerLocked && !isTouchDevice && !journeyOpen && (

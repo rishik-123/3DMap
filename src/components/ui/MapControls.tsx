@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   BookOpen,
   Box,
+  Bus,
   Camera,
   Compass,
   Expand,
@@ -28,6 +29,8 @@ interface MapControlsProps {
   contactsOpen?: boolean;
   onOpenVajebaatProcess?: () => void;
   vajebaatProcessOpen?: boolean;
+  onOpenShuttleService?: () => void;
+  shuttleServiceOpen?: boolean;
   onResetAerial: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -63,6 +66,8 @@ export function MapControls({
   contactsOpen,
   onOpenVajebaatProcess,
   vajebaatProcessOpen,
+  onOpenShuttleService,
+  shuttleServiceOpen,
   onResetAerial,
   onZoomIn,
   onZoomOut,
@@ -142,6 +147,22 @@ export function MapControls({
             >
               <BookOpen className="w-3.5 h-3.5 text-[#C5A467]" />
               <span>Vajebaat 1448 Process</span>
+            </button>
+          )}
+          {onOpenShuttleService && (
+            <button
+              onClick={onOpenShuttleService}
+              title="Metro Shuttle Service"
+              aria-label="Shuttle Service"
+              data-testid="shuttle-tab"
+              className={`px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                shuttleServiceOpen
+                  ? 'bg-amber-600 text-white shadow'
+                  : 'text-slate-200 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Bus className="w-3.5 h-3.5 text-amber-300" />
+              <span>Shuttle Service</span>
             </button>
           )}
         </div>

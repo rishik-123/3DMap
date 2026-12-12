@@ -72,7 +72,7 @@ export interface Landmark {
   sourceNote: string;
   /** Nearest road graph node ID for routing */
   nearestNodeId: string;
-  /** area-label: a district/open-area label (not a destination); no-road-link: the road fragment near it is not connected to the main network in the OSM extract. */
+  /** area-label: a district/open-area label routed to its nearest road node; no-road-link: the nearby road fragment is disconnected from the main OSM network. */
   routing?: RoutingStatus;
   /** Straight-line distance in metres from the landmark to its nearest road node. */
   roadDistance?: number;

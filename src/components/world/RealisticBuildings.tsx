@@ -39,7 +39,10 @@ export function RealisticResidentialBuilding({
   const floorIndices = useMemo(() => Array.from({ length: floors }, (_, i) => i), [floors]);
 
   return (
-    <group position={[building.position[0], 0.05, building.position[2]]}>
+    <group
+      position={[building.position[0], 0.05, building.position[2]]}
+      rotation={[0, building.rotationY, 0]}
+    >
       {/* Concrete Plinth */}
       <mesh position={[0, 0.3, 0]} receiveShadow castShadow>
         <boxGeometry args={[w + 0.5, 0.6, d + 0.5]} />

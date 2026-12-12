@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { DomLabel } from './DomLabel';
 import type { CameraMode, Landmark, LayerVisibility, RouteResult } from '../../types/map';
 import type { OsmWorldData } from '../../utils/osmLoader';
+import { BUILDINGS, NAVIGABLE_BUILDING_IDS } from '../../data/buildings';
 import { BUILDING_CHUNK_SIZE, classifyWorldBuildings } from '../../utils/buildingPlan';
 import type { QualitySettings } from '../../utils/deviceProfile';
 import { UrbanGround } from './UrbanGround';
 import { ArchetypeBuildings } from './ArchetypeBuildings';
 import { SatelliteSurround } from './SatelliteSurround';
+import { RealisticResidentialBuilding } from './RealisticBuildings';
 
 function computeActiveChunks(
   chunks: Map<string, { centerX: number; centerZ: number }>,
@@ -164,6 +166,10 @@ export function OsmNeighborhood3D({
       ),
     [world.landmarks],
   );
+  const navigableBuildings = useMemo(
+    () => BUILDINGS.filter((building) => NAVIGABLE_BUILDING_IDS.some((id) => id === building.id)),
+    [],
+  );
 
   return (
     <group name="osm-real-world">
@@ -198,6 +204,27 @@ export function OsmNeighborhood3D({
         />
       )}
 
+      {layers.buildings &&
+        navigableBuildings.map((building) => (
+          <group
+            key={building.id}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectPlace(building.id);
+            }}
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              onFocusPlace(building.id);
+            }}
+          >
+            <RealisticResidentialBuilding
+              building={building}
+              isSelected={selectedId === building.id}
+              detailed
+            />
+          </group>
+        ))}
+
       {/* Named OSM Landmarks Labels in Aerial Mode */}
       {cameraMode === 'aerial' &&
         !hideLabels &&
@@ -217,6 +244,27 @@ export function OsmNeighborhood3D({
           />
         ))}
 
+      {cameraMode === 'aerial' &&
+        !hideLabels &&
+        layers.landmarks &&
+        navigableBuildings.map((building) => (
+          <DomLabel
+            key={`lbl-${building.id}`}
+            position={[
+              building.position[0],
+              building.size[1] + 13,
+              building.position[2],
+            ]}
+            distanceFactor={160}
+            text={building.name}
+            className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap shadow ${
+              selectedId === building.id
+                ? 'bg-sky-600 text-white ring-2 ring-white'
+                : 'bg-slate-900/80 text-slate-100 border border-slate-700/70'
+            }`}
+          />
+        ))}
+
       {/* Active Navigation Route Ribbon */}
       {layers.routes && activeRoute && (
         <group name="active-route-ribbon">
@@ -230,6 +278,16 @@ export function OsmNeighborhood3D({
               material={routeRes.mat}
             />
           ))}
+          {activeRoute.points.length > 0 && (
+            <mesh position={[
+              activeRoute.points[activeRoute.points.length - 1][0],
+              0.3,
+              activeRoute.points[activeRoute.points.length - 1][1],
+            ]}>
+              <cylinderGeometry args={[0.9, 0.9, 0.14, 16]} />
+              <meshBasicMaterial color="#ef4444" />
+            </mesh>
+          )}
         </group>
       )}
 

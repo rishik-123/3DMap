@@ -7,34 +7,28 @@ import {
   X,
   ArrowRight,
   Route as RouteIcon,
+  Sparkles,
 } from 'lucide-react';
-import { BUILDINGS } from '../../data/buildings';
+import { BUILDINGS, NAVIGABLE_BUILDING_IDS } from '../../data/buildings';
 import { LANDMARKS } from '../../data/landmarks';
+import { POPULAR_SEARCHES } from '../../data/popularSearches';
 import type { Landmark, RouteResult } from '../../types/map';
-import type { OsmBuilding } from '../../utils/osmLoader';
 
 const CATEGORY_FILTERS: { id: string; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'religious', label: 'Masjid' },
-  { id: 'education', label: 'Education' },
-  { id: 'medical', label: 'Medical' },
-  { id: 'commercial', label: 'Shops' },
-  { id: 'residential', label: 'Residential' },
-  { id: 'mohalla', label: 'Mohallas' },
-  { id: 'gate', label: 'Gates' },
+  { id: 'mohalla', label: 'Muhallas' },
 ];
 
 export interface SearchablePlace {
   id: string;
   name: string;
-  category: string;
+  category: 'mohalla';
   zone: string;
   isLandmark: boolean;
 }
 
 interface SearchAndDirectionsProps {
   landmarks?: Landmark[];
-  osmBuildings?: OsmBuilding[];
   selectedId: string | null;
   routeOriginId: string;
   routeDestId: string;
@@ -49,7 +43,6 @@ interface SearchAndDirectionsProps {
 
 export function SearchAndDirections({
   landmarks = LANDMARKS,
-  osmBuildings,
   selectedId,
   routeOriginId,
   routeDestId,
@@ -76,91 +69,69 @@ export function SearchAndDirections({
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
 
-  const allPlaces = useMemo<SearchablePlace[]>(() => {
-    const map = new Map<string, SearchablePlace>();
-    for (const lm of landmarks) {
-      map.set(lm.id, {
+  // Only include the seven PDF rectangular-boxed Muhallas (no individual buildings).
+  const muhallaPlaces = useMemo<SearchablePlace[]>(() => {
+    return landmarks
+      .filter((lm) => lm.category === 'mohalla')
+      .map((lm) => ({
         id: lm.id,
         name: lm.name,
-        category: lm.category,
+        category: 'mohalla' as const,
         zone: lm.zone,
         isLandmark: true,
-      });
-    }
-    if (osmBuildings) {
-      for (const b of osmBuildings) {
-        const isNamedBuilding = Boolean(b.name && !/^Building \d+$/i.test(b.name));
-        if ((b.isLandmark || isNamedBuilding) && !map.has(b.id)) {
-          map.set(b.id, {
-            id: b.id,
-            name: b.name,
-            category: b.isLandmark ? 'building' : 'residential',
-            zone: 'marol',
-            isLandmark: b.isLandmark,
-          });
-        }
-      }
-    } else {
-      for (const b of BUILDINGS) {
-        if (!map.has(b.id)) {
-          map.set(b.id, {
-            id: b.id,
-            name: b.name,
-            category: b.category,
-            zone: b.zone,
-            isLandmark: false,
-          });
-        }
-      }
-    }
-    return Array.from(map.values());
-  }, [landmarks, osmBuildings]);
+      }));
+  }, [landmarks]);
 
-  // Classified at load time from road-graph connectivity (see osmLoader). Fallback data has no status: treat as routable.
+  const activePopularSearches = useMemo(
+    () => POPULAR_SEARCHES.filter((item) => item.enabled && item.label.trim().length > 0),
+    [],
+  );
+
+  const filteredPopular = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (categoryFilter !== 'all') return [];
+    if (!q) return activePopularSearches;
+    return activePopularSearches.filter(
+      (item) => item.label.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q),
+    );
+  }, [query, categoryFilter, activePopularSearches]);
+
+  const filteredMuhallas = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return muhallaPlaces;
+    return muhallaPlaces.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.zone.toLowerCase().includes(q) || 'muhalla'.includes(q),
+    );
+  }, [query, muhallaPlaces]);
+
+  // Classified at load time from road-graph connectivity (see osmLoader).
   const routable = useMemo(() => landmarks.filter((l) => !l.routing || l.routing === 'routable'), [landmarks]);
   const noRoad = useMemo(() => landmarks.filter((l) => l.routing === 'no-road-link'), [landmarks]);
-  const areaLabels = useMemo(() => landmarks.filter((l) => l.routing === 'area-label'), [landmarks]);
+  const muhallas = useMemo(() => landmarks.filter((l) => l.category === 'mohalla'), [landmarks]);
+  const featuredBuildings = useMemo(
+    () => BUILDINGS.filter((building) => NAVIGABLE_BUILDING_IDS.some((id) => id === building.id)),
+    [],
+  );
+  const areaLabels = useMemo(() => landmarks.filter((l) => l.routing === 'area-label' && l.category !== 'mohalla'), [landmarks]);
   const selectedDestLandmark = useMemo(
     () => landmarks.find((l) => l.id === routeDestId) ?? null,
     [landmarks, routeDestId],
   );
-
-  const suggestions = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matchesCategory = (cat: string) =>
-      categoryFilter === 'all' ||
-      cat === categoryFilter ||
-      (categoryFilter === 'residential' && cat === 'building');
-
-    if (!q && categoryFilter === 'all') {
-      return landmarks.slice(0, 7).map((lm) => ({
-        id: lm.id,
-        name: lm.name,
-        category: lm.category,
-        zone: lm.zone,
-        isLandmark: true,
-      }));
-    }
-    return allPlaces
-      .filter((p) => {
-        if (!matchesCategory(p.category)) return false;
-        if (!q) return true;
-        return (
-          p.name.toLowerCase().includes(q) ||
-          p.zone.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q)
-        );
-      })
-      .slice(0, 12);
-  }, [query, categoryFilter, allPlaces, landmarks]);
-
   const clearSearchAndFilters = () => {
     setQuery('');
     setCategoryFilter('all');
   };
 
+  const hasAnyResults =
+    filteredPopular.length > 0 || filteredMuhallas.length > 0;
+
   return (
-    <div ref={containerRef} className="fixed top-2.5 left-2.5 right-2.5 md:right-auto md:top-4 md:left-4 z-30 md:w-80 flex flex-col gap-2">
+    <div
+      ref={containerRef}
+      className={`fixed top-2.5 left-2.5 right-2.5 md:right-auto md:top-4 md:left-4 ${
+        isFocused ? 'z-50' : 'z-30'
+      } md:w-80 flex flex-col gap-2`}
+    >
       {/* Brand + Search Card */}
       <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between border-b border-slate-800/80">
@@ -199,15 +170,15 @@ export function SearchAndDirections({
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 setIsFocused(false);
-              } else if (e.key === 'Enter' && suggestions.length > 0) {
-                const first = suggestions[0];
+              } else if (e.key === 'Enter' && filteredMuhallas.length > 0) {
+                const first = filteredMuhallas[0];
                 onSelectPlace(first.id);
                 setQuery(first.name);
                 setIsFocused(false);
               }
             }}
-            placeholder="Search Saifee Masjid, Kohinoor Bakery..."
-            aria-label="Search buildings and landmarks"
+            placeholder="Search Muhallas..."
+            aria-label="Search Muhallas"
             className="w-full bg-transparent px-2.5 text-sm text-slate-100 placeholder-slate-400 focus:outline-none"
           />
           {(query || categoryFilter !== 'all') && (
@@ -230,7 +201,9 @@ export function SearchAndDirections({
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setCategoryFilter(f.id)}
+                  onClick={() => {
+                    setCategoryFilter(f.id);
+                  }}
                   className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors ${
                     categoryFilter === f.id
                       ? 'bg-sky-600 text-white'
@@ -241,11 +214,85 @@ export function SearchAndDirections({
                 </button>
               ))}
             </div>
-            <div className="max-h-56 overflow-y-auto">
-              {suggestions.length === 0 ? (
+
+            <div className="max-h-72 overflow-y-auto">
+              {/* Popular Searches */}
+              {filteredPopular.length > 0 && (
+                <div className="border-b border-slate-800/80">
+                  <div className="px-3.5 pt-2 pb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                    <Sparkles className="w-3 h-3" />
+                    <span>Popular Searches</span>
+                  </div>
+                  {filteredPopular.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`popular-search-${idx + 1}`}
+                      onClick={() => {
+                        onSelectPlace(item.targetPlaceId);
+                        setQuery(item.label);
+                        setIsFocused(false);
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center justify-between hover:bg-slate-800/90 transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="truncate">
+                          <div className="text-xs font-medium text-slate-100 truncate">{item.label}</div>
+                          <div className="text-[10px] text-slate-400 truncate">{item.subtitle}</div>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="mx-3.5 my-2.5 rounded-lg border border-slate-800 bg-slate-800/50 px-3 py-2 text-[11px] text-slate-300" data-testid="medical-support-contact-note">
+                Check Contacts page for medical support.
+              </p>
+
+              {/* Muhallas (rectangular-boxed sectors on ColonyMAP.pdf) */}
+              {filteredMuhallas.length > 0 && (
+                <div>
+                  <div className="px-3.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Muhallas (Colony Map)
+                  </div>
+                  {filteredMuhallas.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`search-muhalla-${item.id}`}
+                      onClick={() => {
+                        onSelectPlace(item.id);
+                        setQuery(item.name);
+                        setIsFocused(false);
+                      }}
+                      className={`w-full px-3.5 py-2 text-left flex items-center justify-between hover:bg-slate-800/90 transition-colors ${
+                        selectedId === item.id ? 'bg-sky-950/60' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <MapPin className="w-4 h-4 shrink-0 text-amber-400" />
+                        <div className="truncate">
+                          <div className="text-xs font-medium text-slate-100 truncate">{item.name}</div>
+                          <div className="text-[10px] text-slate-400 uppercase tracking-wider">
+                            {item.zone} · muhalla
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {!hasAnyResults && (
                 <div className="px-3.5 py-4 text-center space-y-2">
                   <p className="text-xs text-slate-400">
-                    No places match{query.trim() ? ` “${query.trim()}”` : ''}.
+                    No Muhallas match{query.trim() ? ` “${query.trim()}”` : ''}.
                   </p>
                   <button
                     type="button"
@@ -255,36 +302,6 @@ export function SearchAndDirections({
                     Clear search &amp; filters
                   </button>
                 </div>
-              ) : (
-                suggestions.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectPlace(item.id);
-                      setQuery(item.name);
-                      setIsFocused(false);
-                    }}
-                    className={`w-full px-3.5 py-2 text-left flex items-center justify-between hover:bg-slate-800/90 transition-colors ${
-                      selectedId === item.id ? 'bg-sky-950/60' : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <MapPin
-                        className={`w-4 h-4 shrink-0 ${
-                          item.isLandmark ? 'text-amber-400' : 'text-sky-400'
-                        }`}
-                      />
-                      <div className="truncate">
-                        <div className="text-xs font-medium text-slate-100 truncate">{item.name}</div>
-                        <div className="text-[10px] text-slate-400 uppercase tracking-wider">
-                          {item.zone} · {item.category}
-                        </div>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  </button>
-                ))
               )}
             </div>
           </div>
@@ -334,10 +351,32 @@ export function SearchAndDirections({
             </label>
             <select
               value={routeDestId}
-              onChange={(e) => onSetRouteDest(e.target.value)}
+              onChange={(e) => {
+                if (
+                  muhallas.some((landmark) => landmark.id === e.target.value) ||
+                  featuredBuildings.some((building) => building.id === e.target.value)
+                ) {
+                  onSetRouteOrigin('current-position');
+                }
+                onSetRouteDest(e.target.value);
+              }}
               className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             >
               <option value="">Select destination...</option>
+              <optgroup label="Muhallas">
+                {muhallas.map((lm) => (
+                  <option key={lm.id} value={lm.id}>
+                    {lm.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Buildings">
+                {featuredBuildings.map((building) => (
+                  <option key={building.id} value={building.id}>
+                    {building.name}
+                  </option>
+                ))}
+              </optgroup>
               <optgroup label="Places you can route to">
                 {routable.map((lm) => (
                   <option key={lm.id} value={lm.id}>
@@ -368,7 +407,7 @@ export function SearchAndDirections({
               <p className="text-[11px] text-amber-300 pt-1" role="status">
                 {selectedDestLandmark?.routing === 'no-road-link'
                   ? `“${selectedDestLandmark.name}” has no connected road link in the map data and cannot be reached by road.`
-                  : selectedDestLandmark?.routing === 'area-label'
+                  : selectedDestLandmark?.routing === 'area-label' && selectedDestLandmark.category !== 'mohalla'
                     ? `“${selectedDestLandmark.name}” is a district/area label, not a specific road destination.`
                     : 'No walking route found between these two places on the mapped road network.'}
               </p>

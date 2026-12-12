@@ -199,7 +199,13 @@ export function SaifeeParkGLB({
             <RealisticResidentialBuilding
               building={b}
               isSelected={selectedId === b.id}
-              detailed={b.id === 'FATEMI_Mubarak_PROXY' || b.id === 'ZAINEE_Al_Burhan' || b.id === 'JAMALI_Tashyeed'}
+              detailed={
+                b.id === 'FATEMI_Mubarak_PROXY' ||
+                b.id === 'ZAINEE_Al_Burhan' ||
+                b.id === 'JAMALI_Tashyeed' ||
+                b.id === 'BADRI_Burj_Burhan' ||
+                b.id === 'SAIFEE_Al_Taheri'
+              }
             />
           </group>
         ))}

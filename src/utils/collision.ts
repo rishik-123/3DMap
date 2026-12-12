@@ -1,4 +1,5 @@
 import type { OsmBuilding } from './osmLoader';
+import { BUILDINGS, NAVIGABLE_BUILDING_IDS } from '../data/buildings';
 
 export interface OBBCollider {
   id: string;
@@ -47,9 +48,30 @@ export function setOsmColliders(
   activeColliders = buildings
     .filter((b) => b.isSaifeeMasjid)
     .map((b) => ({ id: b.id, cx: 0, cz: 0, halfW: 17.5, halfD: 13.5, rotationY: 0.08 }));
-  polyColliders = buildings
-    .filter((b) => !b.isSaifeeMasjid && b.polygon.length >= 3)
-    .map((b) => ({ id: b.id, pts: b.polygon, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ }));
+  polyColliders = [
+    ...buildings
+      .filter((b) => !b.isSaifeeMasjid && b.polygon.length >= 3)
+      .map((b) => ({ id: b.id, pts: b.polygon, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ })),
+    ...BUILDINGS.filter((building) => NAVIGABLE_BUILDING_IDS.some((id) => id === building.id)).map((building) => {
+      const [x, , z] = building.position;
+      const halfWidth = building.size[0] / 2;
+      const halfDepth = building.size[2] / 2;
+      const pts: [number, number][] = [
+        [x - halfWidth, z - halfDepth],
+        [x + halfWidth, z - halfDepth],
+        [x + halfWidth, z + halfDepth],
+        [x - halfWidth, z + halfDepth],
+      ];
+      return {
+        id: building.id,
+        pts,
+        minX: x - halfWidth,
+        maxX: x + halfWidth,
+        minZ: z - halfDepth,
+        maxZ: z + halfDepth,
+      };
+    }),
+  ];
 }
 
 const PLAYER_RADIUS = 0.85;

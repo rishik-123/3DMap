@@ -49,10 +49,12 @@ export const BUILDINGS: BuildingFootprint[] = [
   // === SAIFEE ===
   { id: 'SAIFEE_Yamani', name: 'Yamani', zone: 'saifee', category: 'residential', position: [-135, 0, 38.5], size: [16, 11, 9], rotationY: 0, floors: 4, wallColor: '#e5edf5', trimColor: '#2563eb', roofColor: '#94a3b8', hasBalconies: true, accuracy: 'pdf-derived', description: 'Northern residential block in the Saifee sector.' },
   { id: 'SAIFEE_Mohammedi', name: 'Mohammedi', zone: 'saifee', category: 'residential', position: [-110, 0, 73.2], size: [16, 11, 9], rotationY: 0, floors: 4, wallColor: '#e9f0f7', trimColor: '#1d4ed8', roofColor: '#cbd5e1', hasBalconies: true, accuracy: 'pdf-derived', description: 'Residential block in Saifee sector at the SW branch junction.' },
-  { id: 'SAIFEE_Al_Taheri', name: 'Al Taheri', zone: 'saifee', category: 'residential', position: [-135, 0, 100.1], size: [16, 11, 9], rotationY: 0, floors: 4, wallColor: '#e2ebf3', trimColor: '#2563eb', roofColor: '#94a3b8', hasBalconies: true, accuracy: 'pdf-derived', description: 'Southern residential block in Saifee sector.' },
+  { id: 'SAIFEE_Al_Taheri', name: 'Al Taheri', zone: 'badri', category: 'residential', position: [-145, 0, 115.5], size: [16, 11, 9], rotationY: Math.PI, floors: 4, wallColor: '#e2ebf3', trimColor: '#2563eb', roofColor: '#94a3b8', hasBalconies: true, accuracy: 'pdf-derived', description: 'Residential building beside Burj Burhan at the Badri Mohalla location shown on the map.' },
 
   // === BADRI ===
   { id: 'BADRI_Fakhri', name: 'Fakhri', zone: 'badri', category: 'residential', position: [-190, 0, 65.5], size: [15, 11, 8.5], rotationY: 0, floors: 4, wallColor: '#e2ece1', trimColor: '#15803d', roofColor: '#cbd5e1', hasBalconies: true, accuracy: 'pdf-derived', description: 'Residential block in Badri sector.' },
   { id: 'BADRI_Saifee', name: 'Saifee (Badri)', zone: 'badri', category: 'residential', position: [-200, 0, 92.4], size: [15, 11, 8.5], rotationY: 0, floors: 4, wallColor: '#e7efe6', trimColor: '#16a34a', roofColor: '#94a3b8', hasBalconies: true, accuracy: 'pdf-derived', description: 'Western residential block in Badri sector.' },
-  { id: 'BADRI_Burj_Burhan', name: 'Burj Burhan', zone: 'badri', category: 'residential', position: [-165, 0, 115.5], size: [15, 11, 8.5], rotationY: 0, floors: 4, wallColor: '#eaf2e9', trimColor: '#16a34a', roofColor: '#94a3b8', hasBalconies: true, accuracy: 'pdf-derived', description: 'Southern residential block in Badri sector.' },
+  { id: 'BADRI_Burj_Burhan', name: 'Burj Burhan', zone: 'badri', category: 'residential', position: [-165, 0, 115.5], size: [15, 11, 8.5], rotationY: Math.PI, floors: 4, wallColor: '#eaf2e9', trimColor: '#16a34a', roofColor: '#94a3b8', hasBalconies: true, accuracy: 'pdf-derived', description: 'Residential building at the Badri Mohalla location shown on the map, beside Al Taheri.' },
 ];
+
+export const NAVIGABLE_BUILDING_IDS = ['BADRI_Burj_Burhan', 'SAIFEE_Al_Taheri'] as const;
