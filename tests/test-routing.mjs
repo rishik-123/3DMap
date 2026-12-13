@@ -68,11 +68,13 @@ try {
     ...NAVIGABLE_BUILDING_IDS,
   ].sort();
   check(
-    'AR Navigation is limited to seven Mohallas and the three requested buildings',
+    'AR Navigation lists the requested building names before seven Mohallas',
     arDestinations.muhallas.length === 7 &&
       arDestinations.buildings.length === 3 &&
       JSON.stringify(arBuildingIds) === JSON.stringify(expectedArBuildingIds) &&
-      arDestinations.buildings.some((landmark) => /saifee masjid/i.test(landmark.name)),
+      /saifee masjid/i.test(arDestinations.buildings[0].name) &&
+      arDestinations.buildings[1].name === 'Gents Mawaid - Taheri Building' &&
+      arDestinations.buildings[2].name === 'Ladies Mawaid - Burj Burhan',
     JSON.stringify({
       mohallas: arDestinations.muhallas.map((landmark) => landmark.name),
       buildings: arDestinations.buildings.map((landmark) => landmark.name),

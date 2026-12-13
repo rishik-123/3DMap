@@ -137,7 +137,7 @@ export function SearchAndDirections({
         <div className="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between border-b border-slate-800/80">
           <div>
             <h1 className="text-xs font-extrabold tracking-widest text-white">SAIFEE PARK MAROL</h1>
-            <p className="text-[10px] text-slate-400">Interactive Neighbourhood Digital Twin</p>
+            <p className="text-[10px] text-slate-400">Powered by Intelli Genesis Global</p>
           </div>
           <button
             onClick={() => {

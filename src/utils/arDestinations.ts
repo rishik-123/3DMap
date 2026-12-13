@@ -28,7 +28,16 @@ export function getCameraNavigationDestinations(landmarks: Landmark[]) {
     buildings: [
       ...landmarks.filter((landmark) => /saifee masjid/i.test(landmark.name)),
       ...BUILDINGS.filter((building) => NAVIGABLE_BUILDING_IDS.some((id) => id === building.id))
-        .map(toBuildingLandmark),
+        .map((building) => {
+          const landmark = toBuildingLandmark(building);
+          if (building.id === 'BADRI_Burj_Burhan') {
+            return { ...landmark, name: 'Ladies Mawaid - Burj Burhan' };
+          }
+          if (building.id === 'SAIFEE_Al_Taheri') {
+            return { ...landmark, name: 'Gents Mawaid - Taheri Building' };
+          }
+          return landmark;
+        }),
     ],
   };
 }

@@ -31,7 +31,7 @@ export function CameraNavigationSetup({
     [landmarks],
   );
   const allDestinations = useMemo(
-    () => [...destinations.muhallas, ...destinations.buildings],
+    () => [...destinations.buildings, ...destinations.muhallas],
     [destinations],
   );
   const [destinationId, setDestinationId] = useState(() =>
@@ -125,11 +125,11 @@ export function CameraNavigationSetup({
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400" htmlFor="ar-destination">Destination / stop</label>
             <div className="relative"><MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-300" /><select id="ar-destination" value={destinationId} onChange={(event) => setDestinationId(event.target.value)} className="w-full appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-10 pr-3 text-sm text-white focus:border-sky-500 focus:outline-none">
               <option value="">Choose a destination…</option>
-              <optgroup label="Mohallas">
-                {destinations.muhallas.map((landmark) => <option key={landmark.id} value={landmark.id}>{landmark.name}</option>)}
-              </optgroup>
               <optgroup label="Buildings">
                 {destinations.buildings.map((landmark) => <option key={landmark.id} value={landmark.id}>{landmark.name}</option>)}
+              </optgroup>
+              <optgroup label="Mohallas">
+                {destinations.muhallas.map((landmark) => <option key={landmark.id} value={landmark.id}>{landmark.name}</option>)}
               </optgroup>
             </select></div>
           </div>
