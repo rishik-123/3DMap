@@ -7,6 +7,11 @@ interface ContactsModalProps {
   onClose: () => void;
 }
 
+function toCallUri(contact: string): string {
+  const digits = contact.replace(/\D/g, '');
+  return `tel:+91${digits}`;
+}
+
 export function ContactsModal({ open, onClose }: ContactsModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -83,7 +88,10 @@ export function ContactsModal({ open, onClose }: ContactsModalProps) {
                     </td>
                     <td className="px-3 sm:px-4 py-2.5 font-medium break-words">
                       <a
-                        href={`tel:${entry.contact}`}
+                        href={toCallUri(entry.contact)}
+                        onClick={() => {
+                          window.location.href = toCallUri(entry.contact);
+                        }}
                         className="text-sky-300 hover:text-sky-200 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 rounded-sm"
                         aria-label={`Call ${entry.personName} at ${entry.contact}`}
                       >
