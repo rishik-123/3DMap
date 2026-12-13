@@ -81,8 +81,14 @@ export function ContactsModal({ open, onClose }: ContactsModalProps) {
                     <td className="px-3 sm:px-4 py-2.5 text-slate-300 break-words">
                       {entry.personName}
                     </td>
-                    <td className="px-3 sm:px-4 py-2.5 text-sky-300 font-medium break-words">
-                      {entry.contact}
+                    <td className="px-3 sm:px-4 py-2.5 font-medium break-words">
+                      <a
+                        href={`tel:${entry.contact}`}
+                        className="text-sky-300 hover:text-sky-200 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 rounded-sm"
+                        aria-label={`Call ${entry.personName} at ${entry.contact}`}
+                      >
+                        {entry.contact}
+                      </a>
                     </td>
                   </tr>
                 ))}
