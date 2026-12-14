@@ -7,6 +7,7 @@ services:
     env_file:
       - server/.env
     environment:
+      GRAPHHOPPER_API_KEY: ${GRAPHHOPPER_API_KEY}
       HOST: "0.0.0.0"
       PORT: "4173"
       DATA_DIR: /app/data/interiors

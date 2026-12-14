@@ -13,6 +13,7 @@ import {
   Minus,
   Phone,
   Plus,
+  QrCode,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -27,6 +28,8 @@ interface MapControlsProps {
   onStartArNavigation: () => void;
   onOpenContacts: () => void;
   contactsOpen?: boolean;
+  onOpenApkDownload: () => void;
+  apkDownloadOpen?: boolean;
   onOpenVajebaatProcess?: () => void;
   vajebaatProcessOpen?: boolean;
   onOpenShuttleService?: () => void;
@@ -64,6 +67,8 @@ export function MapControls({
   onStartArNavigation,
   onOpenContacts,
   contactsOpen,
+  onOpenApkDownload,
+  apkDownloadOpen,
   onOpenVajebaatProcess,
   vajebaatProcessOpen,
   onOpenShuttleService,
@@ -194,6 +199,24 @@ export function MapControls({
           }`}
         >
           <Layers className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowLayers(false);
+            onOpenApkDownload();
+          }}
+          title="Download Android App (APK)"
+          aria-label="Download Android App"
+          data-testid="apk-download-button"
+          className={`p-2 md:p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
+            apkDownloadOpen
+              ? 'bg-sky-600 border-sky-400 text-white'
+              : 'bg-slate-900/90 border-slate-700/70 text-slate-200 hover:bg-slate-800'
+          }`}
+        >
+          <QrCode className="w-4 h-4" />
         </button>
 
         <button

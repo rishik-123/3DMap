@@ -42,7 +42,6 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { ContactsModal } from './components/ui/ContactsModal';
-import { ShuttleServiceModal } from './components/ui/ShuttleServiceModal';
 import { Minimap } from './components/ui/Minimap';
 import { VisitorJourneyStory } from './components/journey/VisitorJourneyStory';
 import {
@@ -164,7 +163,6 @@ export function App() {
   const routeReachedLandmarkRef = useRef<string | null>(null);
 
   const [contactsOpen, setContactsOpen] = useState(false);
-  const [shuttleOpen, setShuttleOpen] = useState(false);
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [journeyNearby, setJourneyNearby] = useState(false);
   const [journeyStageIndex, setJourneyStageIndex] = useState(0);
@@ -651,58 +649,57 @@ export function App() {
 
   const overlayOpen =
     contactsOpen ||
-    shuttleOpen ||
     cameraSetupOpen ||
     Boolean(cameraNavigationDestination) ||
     journeyOpen;
 
   return (
     <div ref={containerRef} className="relative w-screen h-dvh overflow-hidden bg-slate-950">
-        <SaifeeParkScene
-          osmWorld={osmWorld}
-          osmFailed={osmFailed}
-          saifeeMasjidId={saifeeMasjidId}
-          cameraMode={cameraMode}
-          layers={layers}
-          hideLabels={overlayOpen}
-          pauseStreetWalk={journeyOpen}
-          selectedId={selectedId}
-          activeRoute={activeRoute}
-          quality={quality}
-          aerialCommand={aerialCommand}
-          zoomDeltaSignal={zoomDeltaSignal}
-          spawnPosition={spawnPosition}
-          spawnHeadingDeg={spawnHeadingDeg}
-          spawnSignal={spawnSignal}
-          isPointerLocked={isPointerLocked}
-          touchMove={touchWalkMove}
-          touchLookRef={touchWalkLookRef}
-          onPointerLockChange={setIsPointerLocked}
-          onHeadingChange={setHeadingDeg}
-          onPlayerMove={handlePlayerMove}
-          onSelectPlace={handleSelectPlace}
-          onFocusPlace={focusPlace}
-          onNearbyLandmarkChange={setNearbyLandmark}
-          onInteractLandmark={handleInteractLandmark}
-          onClearSelection={() => setSelectedId(null)}
-        />
+      <SaifeeParkScene
+        osmWorld={osmWorld}
+        osmFailed={osmFailed}
+        saifeeMasjidId={saifeeMasjidId}
+        cameraMode={cameraMode}
+        layers={layers}
+        hideLabels={overlayOpen}
+        pauseStreetWalk={journeyOpen}
+        selectedId={selectedId}
+        activeRoute={activeRoute}
+        quality={quality}
+        aerialCommand={aerialCommand}
+        zoomDeltaSignal={zoomDeltaSignal}
+        spawnPosition={spawnPosition}
+        spawnHeadingDeg={spawnHeadingDeg}
+        spawnSignal={spawnSignal}
+        isPointerLocked={isPointerLocked}
+        touchMove={touchWalkMove}
+        touchLookRef={touchWalkLookRef}
+        onPointerLockChange={setIsPointerLocked}
+        onHeadingChange={setHeadingDeg}
+        onPlayerMove={handlePlayerMove}
+        onSelectPlace={handleSelectPlace}
+        onFocusPlace={focusPlace}
+        onNearbyLandmarkChange={setNearbyLandmark}
+        onInteractLandmark={handleInteractLandmark}
+        onClearSelection={() => setSelectedId(null)}
+      />
 
-        <SearchAndDirections
-          landmarks={activeLandmarks}
-          selectedId={selectedId}
-          routeOriginId={routeOriginId}
-          routeDestId={routeDestId}
-          activeRoute={activeRoute}
-          showDirections={showDirections}
-          onToggleDirections={() => setShowDirections((v) => !v)}
-          onSelectPlace={focusPlace}
-          onSetRouteOrigin={setRouteOriginId}
-          onSetRouteDest={(id) => {
-            setRouteDestId(id);
-            setLayers((current) => current.routes ? current : { ...current, routes: true });
-          }}
-          onResetRoute={() => setRouteDestId('')}
-        />
+      <SearchAndDirections
+        landmarks={activeLandmarks}
+        selectedId={selectedId}
+        routeOriginId={routeOriginId}
+        routeDestId={routeDestId}
+        activeRoute={activeRoute}
+        showDirections={showDirections}
+        onToggleDirections={() => setShowDirections((v) => !v)}
+        onSelectPlace={focusPlace}
+        onSetRouteOrigin={setRouteOriginId}
+        onSetRouteDest={(id) => {
+          setRouteDestId(id);
+          setLayers((current) => current.routes ? current : { ...current, routes: true });
+        }}
+        onResetRoute={() => setRouteDestId('')}
+      />
 
       {installPrompt && (
         <button type="button" onClick={async () => {
@@ -745,61 +742,58 @@ export function App() {
         />
       )}
 
-        <>
-          <MapControls
-            cameraMode={cameraMode}
-            headingDeg={headingDeg}
-            layers={layers}
-            onSetCameraMode={handleSetCameraMode}
-            onStartArNavigation={() => setCameraSetupOpen(true)}
-            onOpenContacts={() => setContactsOpen(true)}
-            contactsOpen={contactsOpen}
-            onOpenVajebaatProcess={() => setJourneyOpen(true)}
-            vajebaatProcessOpen={journeyOpen}
-            onOpenShuttleService={() => setShuttleOpen(true)}
-            shuttleServiceOpen={shuttleOpen}
-            onResetAerial={handleResetAerial}
-            onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
-            onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
-            onToggleLayer={handleToggleLayer}
-            onToggleFullscreen={handleToggleFullscreen}
-            qualityPref={qualityPref}
-            activeQualityTier={activeQualityTier}
-            hardwareSpecs={hardwareSpecs}
-            onChangeQualityPref={setQualityPref}
-          />
+      <>
+        <MapControls
+          cameraMode={cameraMode}
+          headingDeg={headingDeg}
+          layers={layers}
+          onSetCameraMode={handleSetCameraMode}
+          onStartArNavigation={() => setCameraSetupOpen(true)}
+          onOpenContacts={() => setContactsOpen(true)}
+          contactsOpen={contactsOpen}
+          onOpenApkDownload={() => setApkDownloadOpen(true)}
+          apkDownloadOpen={apkDownloadOpen}
+          onOpenVajebaatProcess={() => setJourneyOpen(true)}
+          vajebaatProcessOpen={journeyOpen}
+          onOpenShuttleService={() => setShuttleOpen(true)}
+          shuttleServiceOpen={shuttleOpen}
+          onResetAerial={handleResetAerial}
+          onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
+          onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
+          onToggleLayer={handleToggleLayer}
+          onToggleFullscreen={handleToggleFullscreen}
+          qualityPref={qualityPref}
+          activeQualityTier={activeQualityTier}
+          hardwareSpecs={hardwareSpecs}
+          onChangeQualityPref={setQualityPref}
+        />
 
-          <ContactsModal
-            open={contactsOpen}
-            onClose={() => setContactsOpen(false)}
-          />
+        <ContactsModal
+          open={contactsOpen}
+          onClose={() => setContactsOpen(false)}
+        />
 
-          <ShuttleServiceModal
-            open={shuttleOpen}
-            onClose={() => setShuttleOpen(false)}
-          />
+        <LandmarkInfoCard
+          place={selectedPlace}
+          onClose={() => setSelectedId(null)}
+          onWalkHere={handleWalkHere}
+          onNavigateHere={handleNavigateHere}
+          onMasjidPreset={handleMasjidPreset}
+        />
 
-          <LandmarkInfoCard
-            place={selectedPlace}
-            onClose={() => setSelectedId(null)}
-            onWalkHere={handleWalkHere}
-            onNavigateHere={handleNavigateHere}
-            onMasjidPreset={handleMasjidPreset}
-          />
-
-          <Minimap
-            osmWorld={osmWorld}
-            visible={minimapVisible}
-            expanded={minimapExpanded}
-            playerPos={playerPos}
-            headingDeg={headingDeg}
-            activeRoute={activeRoute}
-            selectedId={selectedId}
-            onToggleVisible={() => setMinimapVisible((v) => !v)}
-            onToggleExpanded={() => setMinimapExpanded((v) => !v)}
-            onSelectLandmark={focusPlace}
-          />
-        </>
+        <Minimap
+          osmWorld={osmWorld}
+          visible={minimapVisible}
+          expanded={minimapExpanded}
+          playerPos={playerPos}
+          headingDeg={headingDeg}
+          activeRoute={activeRoute}
+          selectedId={selectedId}
+          onToggleVisible={() => setMinimapVisible((v) => !v)}
+          onToggleExpanded={() => setMinimapExpanded((v) => !v)}
+          onSelectLandmark={focusPlace}
+        />
+      </>
 
       {isTouchDevice && cameraMode === 'first-person' && !journeyOpen && (
         <MobileStreetWalkControls
