@@ -9,5 +9,6 @@ const vite = run('npx', ['vite'], process.platform === 'win32');
 const stop = () => { api.kill(); vite.kill(); };
 process.on('SIGINT', stop);
 process.on('exit', stop);
+
 api.on('exit', (c) => { if (c) { console.error('API server stopped'); stop(); } });
 vite.on('exit', stop);
