@@ -42,6 +42,9 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { ContactsModal } from './components/ui/ContactsModal';
+import { ApkDownloadModal } from './components/ui/ApkDownloadModal';
+import { ShuttleServiceModal } from './components/ui/ShuttleServiceModal';
+import { NiyaazDirectionsModal } from './components/ui/NiyaazDirectionsModal';
 import { Minimap } from './components/ui/Minimap';
 import { VisitorJourneyStory } from './components/journey/VisitorJourneyStory';
 import {
@@ -163,6 +166,9 @@ export function App() {
   const routeReachedLandmarkRef = useRef<string | null>(null);
 
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [apkDownloadOpen, setApkDownloadOpen] = useState(false);
+  const [shuttleOpen, setShuttleOpen] = useState(false);
+  const [niyaazOpen, setNiyaazOpen] = useState(false);
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [journeyNearby, setJourneyNearby] = useState(false);
   const [journeyStageIndex, setJourneyStageIndex] = useState(0);
@@ -193,7 +199,6 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    setTouchWalkMove({ x: 0, y: 0 });
     touchWalkLookRef.current = { x: 0, y: 0 };
   }, [cameraMode]);
 
@@ -365,11 +370,15 @@ export function App() {
     return null;
   }, [routeDestId, effectiveOriginNodeId, activeLandmarks]);
 
-  useEffect(() => {
-    if (cameraMode !== 'first-person' || !activeRoute) return;
-    setShowDirections(false);
-    setLayers((current) => current.routes ? current : { ...current, routes: true });
-  }, [cameraMode, activeRoute]);
+  const enterFirstPersonMode = useCallback(() => {
+    setTouchWalkMove({ x: 0, y: 0 });
+    setCameraMode('first-person');
+    if (isTouchDevice) setMinimapVisible(false);
+    if (activeRoute) {
+      setShowDirections(false);
+      setLayers((current) => (current.routes ? current : { ...current, routes: true }));
+    }
+  }, [isTouchDevice, activeRoute]);
 
   const focusPlace = useCallback(
     (id: string) => {
@@ -419,8 +428,7 @@ export function App() {
         setSpawnPosition(lm.walkPosition);
         setSpawnHeadingDeg(lm.walkHeadingDeg ?? 0);
         setSpawnSignal((s) => s + 1);
-        setCameraMode('first-person');
-        if (isTouchDevice) setMinimapVisible(false);
+        enterFirstPersonMode();
         return;
       }
       if (lm && lm.nearestNodeId) {
@@ -429,8 +437,7 @@ export function App() {
           setSpawnPosition([node.position[0], 0, node.position[1]]);
           setSpawnHeadingDeg(0);
           setSpawnSignal((s) => s + 1);
-          setCameraMode('first-person');
-          if (isTouchDevice) setMinimapVisible(false);
+          enterFirstPersonMode();
           return;
         }
       }
@@ -441,8 +448,7 @@ export function App() {
           setSpawnPosition([node.position[0], 0, node.position[1]]);
           setSpawnHeadingDeg(0);
           setSpawnSignal((s) => s + 1);
-          setCameraMode('first-person');
-          if (isTouchDevice) setMinimapVisible(false);
+          enterFirstPersonMode();
           return;
         }
       }
@@ -454,12 +460,11 @@ export function App() {
           setSpawnPosition([node.position[0], 0, node.position[1]]);
           setSpawnHeadingDeg(0);
           setSpawnSignal((s) => s + 1);
-          setCameraMode('first-person');
-          if (isTouchDevice) setMinimapVisible(false);
+          enterFirstPersonMode();
         }
       }
     },
-    [activeLandmarks, osmWorld, isTouchDevice],
+    [activeLandmarks, osmWorld, enterFirstPersonMode],
   );
 
   const handleNavigateHere = useCallback(
@@ -503,12 +508,17 @@ export function App() {
   );
 
   const handleSetCameraMode = useCallback((mode: CameraMode) => {
+    setTouchWalkMove({ x: 0, y: 0 });
     if (mode === 'aerial' && document.pointerLockElement) {
       document.exitPointerLock();
     }
     if (isTouchDevice) setMinimapVisible(mode !== 'first-person');
+    if (mode === 'first-person' && activeRoute) {
+      setShowDirections(false);
+      setLayers((current) => (current.routes ? current : { ...current, routes: true }));
+    }
     setCameraMode(mode);
-  }, [isTouchDevice]);
+  }, [isTouchDevice, activeRoute]);
 
   const handleResetAerial = useCallback(() => {
     setCameraMode('aerial');
@@ -649,6 +659,9 @@ export function App() {
 
   const overlayOpen =
     contactsOpen ||
+    apkDownloadOpen ||
+    shuttleOpen ||
+    niyaazOpen ||
     cameraSetupOpen ||
     Boolean(cameraNavigationDestination) ||
     journeyOpen;
@@ -699,6 +712,7 @@ export function App() {
           setLayers((current) => current.routes ? current : { ...current, routes: true });
         }}
         onResetRoute={() => setRouteDestId('')}
+        onOpenNiyaazDirections={() => setNiyaazOpen(true)}
       />
 
       {installPrompt && (
@@ -771,6 +785,31 @@ export function App() {
         <ContactsModal
           open={contactsOpen}
           onClose={() => setContactsOpen(false)}
+        />
+
+        <ApkDownloadModal
+          open={apkDownloadOpen}
+          onClose={() => setApkDownloadOpen(false)}
+        />
+
+        <ShuttleServiceModal
+          open={shuttleOpen}
+          onClose={() => setShuttleOpen(false)}
+        />
+
+        <NiyaazDirectionsModal
+          open={niyaazOpen}
+          osmWorld={osmWorld}
+          masjidId={saifeeMasjidId}
+          onClose={() => setNiyaazOpen(false)}
+          onShowOn3DMap={(destId) => {
+            setRouteOriginId(saifeeMasjidId);
+            setRouteDestId(destId);
+            setShowDirections(true);
+            setLayers((prev) => (prev.routes ? prev : { ...prev, routes: true }));
+            focusPlace(destId);
+            setNiyaazOpen(false);
+          }}
         />
 
         <LandmarkInfoCard

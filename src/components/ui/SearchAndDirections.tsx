@@ -39,6 +39,7 @@ interface SearchAndDirectionsProps {
   onSetRouteOrigin: (id: string) => void;
   onSetRouteDest: (id: string) => void;
   onResetRoute: () => void;
+  onOpenNiyaazDirections?: () => void;
 }
 
 export function SearchAndDirections({
@@ -53,6 +54,7 @@ export function SearchAndDirections({
   onSetRouteOrigin,
   onSetRouteDest,
   onResetRoute,
+  onOpenNiyaazDirections,
 }: SearchAndDirectionsProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState('');
@@ -327,6 +329,21 @@ export function SearchAndDirections({
             )}
           </div>
 
+          {onOpenNiyaazDirections && (
+            <button
+              type="button"
+              onClick={onOpenNiyaazDirections}
+              data-testid="open-niyaaz-directions"
+              className="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/50 hover:bg-emerald-900/50 px-3 py-2 text-xs font-semibold text-emerald-200 transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <RouteIcon className="w-3.5 h-3.5 text-emerald-400" />
+                Directions to Niyaaz Buildings
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+            </button>
+          )}
+
           <div className="space-y-1.5">
             <label className="block text-[10px] uppercase tracking-wider text-slate-400">
               Start Location
@@ -344,6 +361,21 @@ export function SearchAndDirections({
               ))}
             </select>
           </div>
+
+          {onOpenNiyaazDirections && (
+            <button
+              type="button"
+              onClick={onOpenNiyaazDirections}
+              data-testid="open-niyaaz-directions"
+              className="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/50 hover:bg-emerald-900/50 px-3 py-2 text-xs font-semibold text-emerald-200 transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <RouteIcon className="w-3.5 h-3.5 text-emerald-400" />
+                Directions to Niyaaz Buildings
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+            </button>
+          )}
 
           <div className="space-y-1.5">
             <label className="block text-[10px] uppercase tracking-wider text-slate-400">
