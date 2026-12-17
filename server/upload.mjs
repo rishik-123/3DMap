@@ -2,7 +2,8 @@
 // Streams the file to staging, then validates it by CONTENT (not just the extension).
 
 import { randomUUID } from 'node:crypto';
-import { readFileSync, rmSync } from 'node:fs';
+import { closeSync, openSync, readSync, rmSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { validateGlb } from './lib/glb.mjs';
 import { convertRoomPlan } from './lib/roomplan.mjs';
@@ -10,15 +11,37 @@ import { usdzSupport } from './lib/convert.mjs';
 import { inspectVideo } from './lib/video.mjs';
 import { MAX_MODEL, MAX_VIDEO, cleanName, fail, send } from './lib/http.mjs';
 
-/** In-flight uploads keyed by uploadId. Held in memory; staged files are swept after an hour. */
+const UPLOAD_TTL_MS = 60 * 60 * 1000;
+const MAX_PENDING_UPLOADS = 100;
+
+/** In-flight uploads keyed by uploadId. Held in memory; expired entries are swept periodically. */
 export const uploads = new Map();
 
+export function sweepExpiredUploads(store) {
+  const cutoff = Date.now() - UPLOAD_TTL_MS;
+  for (const [id, rec] of uploads.entries()) {
+    if (rec.createdAt < cutoff) {
+      rmSync(rec.stagingPath, { force: true });
+      uploads.delete(id);
+    }
+  }
+  store?.sweepStaging?.();
+}
+
 function sniffModel(path, ext) {
-  const head = readFileSync(path).subarray(0, 8);
-  if (head.toString('ascii', 0, 4) === 'glTF') return 'glb';
-  if (head[0] === 0x50 && head[1] === 0x4b) return 'usdz';
-  if (head.toString('ascii', 0, 4) === 'PXR-') return 'usdc';
-  const txt = head.toString('utf8').trimStart();
+  const head = Buffer.alloc(16);
+  const fd = openSync(path, 'r');
+  let n = 0;
+  try {
+    n = readSync(fd, head, 0, 16, 0);
+  } finally {
+    closeSync(fd);
+  }
+  const slice = head.subarray(0, n);
+  if (slice.toString('ascii', 0, 4) === 'glTF') return 'glb';
+  if (slice[0] === 0x50 && slice[1] === 0x4b) return 'usdz';
+  if (slice.toString('ascii', 0, 4) === 'PXR-') return 'usdc';
+  const txt = slice.toString('utf8').trimStart();
   if (ext === '.json' || txt.startsWith('{') || txt.startsWith('[')) return 'json';
   return 'unknown';
 }
@@ -33,14 +56,14 @@ function validateVideo(path, bytes) {
   };
 }
 
-function validateModel(rec) {
+async function validateModel(rec) {
   const sniff = sniffModel(rec.stagingPath, rec.ext);
   rec.sniff = sniff;
   const bad = (msg) => ({ ok: false, errors: [msg], warnings: [], stats: {} });
-  if (sniff === 'glb') return validateGlb(readFileSync(rec.stagingPath));
+  if (sniff === 'glb') return validateGlb(await readFile(rec.stagingPath));
   if (sniff === 'json') {
     let data = null;
-    try { data = JSON.parse(readFileSync(rec.stagingPath, 'utf8')); } catch { /* handled below */ }
+    try { data = JSON.parse(await readFile(rec.stagingPath, 'utf8')); } catch { /* handled below */ }
     if (!data) return bad('This .json file could not be parsed.');
     try {
       rec.roomplan = convertRoomPlan(data);
@@ -59,6 +82,10 @@ function validateModel(rec) {
 }
 
 export async function handleUpload(store, req, res, url) {
+  sweepExpiredUploads(store);
+  if (uploads.size >= MAX_PENDING_UPLOADS) {
+    return fail(res, 429, 'Too many pending uploads in staging. Import or retry later.');
+  }
   const kind = url.searchParams.get('kind');
   const name = cleanName(url.searchParams.get('name') || 'upload', 120);
   if (kind !== 'model' && kind !== 'video') return fail(res, 400, 'kind must be "model" or "video".');
@@ -80,9 +107,9 @@ export async function handleUpload(store, req, res, url) {
     rmSync(staged.stagingPath, { force: true });
     return fail(res, 400, 'The uploaded file is empty.');
   }
-  const rec = { kind, name, ext, ...staged, validation: null };
+  const rec = { kind, name, ext, ...staged, validation: null, createdAt: Date.now() };
   try {
-    rec.validation = kind === 'video' ? validateVideo(staged.stagingPath, staged.bytes) : validateModel(rec);
+    rec.validation = kind === 'video' ? validateVideo(staged.stagingPath, staged.bytes) : await validateModel(rec);
   } catch (e) {
     rec.validation = { ok: false, errors: [`Validation failed: ${e.message}`], warnings: [], stats: {} };
   }

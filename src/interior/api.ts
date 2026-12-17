@@ -3,6 +3,20 @@ import type { Health, Interior, UploadResult } from './types';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 const apiUrl = (path: string) => `${API_BASE}${path}`;
 
+/** Session-only in-memory admin token (never stored in browser storage or bundle env). */
+let sessionAdminToken = '';
+export function setInteriorAdminToken(token: string): void {
+  sessionAdminToken = token.trim();
+}
+export function hasInteriorAdminToken(): boolean {
+  return sessionAdminToken.length > 0;
+}
+function adminHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return sessionAdminToken
+    ? { ...extra, authorization: `Bearer ${sessionAdminToken}` }
+    : extra;
+}
+
 /** Thrown for any non-2xx response; `message` is already user-readable (it comes from the server). */
 export class ApiError extends Error {
   status: number;
@@ -60,6 +74,9 @@ export const interiorApi = {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', apiUrl(`/api/uploads?kind=${kind}&name=${encodeURIComponent(file.name)}`));
       xhr.setRequestHeader('content-type', 'application/octet-stream');
+      if (sessionAdminToken) {
+        xhr.setRequestHeader('authorization', `Bearer ${sessionAdminToken}`);
+      }
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) onProgress?.(e.loaded / e.total);
       };
@@ -91,17 +108,17 @@ export const interiorApi = {
     notes?: string;
     sample?: boolean;
   }): Promise<Interior> {
-    const res = await call(apiUrl('/api/interiors'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const res = await call(apiUrl('/api/interiors'), { method: 'POST', headers: adminHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(payload) });
     return parse<Interior>(res);
   },
 
   async updateRooms(id: string, rooms: Interior['rooms']): Promise<Interior> {
-    const res = await call(apiUrl(`/api/interiors/${id}`), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rooms }) });
+    const res = await call(apiUrl(`/api/interiors/${id}`), { method: 'PATCH', headers: adminHeaders({ 'content-type': 'application/json' }), body: JSON.stringify({ rooms }) });
     return parse<Interior>(res);
   },
 
   async remove(id: string): Promise<void> {
-    const res = await call(apiUrl(`/api/interiors/${id}`), { method: 'DELETE' });
+    const res = await call(apiUrl(`/api/interiors/${id}`), { method: 'DELETE', headers: adminHeaders() });
     await parse<{ ok: boolean }>(res);
   },
 

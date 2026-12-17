@@ -1,7 +1,19 @@
 const requestsByClient = new Map();
 
 function send(res, status, body) {
-  return res.status(status).setHeader('Cache-Control', 'no-store').json(body);
+  return res
+    .status(status)
+    .setHeader('Cache-Control', 'no-store')
+    .setHeader('X-Content-Type-Options', 'nosniff')
+    .json(body);
+}
+
+function getClientKey(req) {
+  const vercelIp = req.headers['x-vercel-forwarded-for'];
+  if (typeof vercelIp === 'string' && vercelIp.trim()) return vercelIp.split(',')[0].trim();
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+  return req.socket?.remoteAddress ?? 'unknown';
 }
 
 export default async function handler(req, res) {
@@ -14,8 +26,12 @@ export default async function handler(req, res) {
   if (!apiKey) return send(res, 503, { error: 'External walking routes are not configured on this server.' });
 
   const now = Date.now();
-  const forwarded = req.headers['x-forwarded-for'];
-  const client = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : 'unknown';
+  if (requestsByClient.size > 500) {
+    for (const [key, entry] of requestsByClient.entries()) {
+      if (now - entry.startedAt >= 60_000) requestsByClient.delete(key);
+    }
+  }
+  const client = getClientKey(req);
   const previous = requestsByClient.get(client);
   if (previous && now - previous.startedAt < 60_000 && previous.count >= 30) {
     res.setHeader('Retry-After', '60');

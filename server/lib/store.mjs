@@ -7,13 +7,16 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const SAFE_FILENAME_RE = /^[A-Za-z0-9._-]+$/;
 
 export class Store {
   constructor(root) {
-    this.root = root;
-    this.staging = join(root, 'staging');
+    this.root = resolve(root);
+    this.staging = join(this.root, 'staging');
     this.indexFile = join(root, 'index.json');
     mkdirSync(this.staging, { recursive: true });
     this.index = this.load();
@@ -85,8 +88,15 @@ export class Store {
     return this.list().find((i) => i.buildingId === buildingId && i.floor === floor && i.model?.sha256 === modelSha) ?? null;
   }
 
+  /** Resolves an interior directory only for valid UUIDs inside this.root. */
   assetDir(interiorId) {
-    const d = join(this.root, interiorId);
+    if (!UUID_RE.test(String(interiorId ?? ''))) {
+      throw Object.assign(new Error('Invalid interior ID.'), { status: 400 });
+    }
+    const d = resolve(this.root, interiorId);
+    if (!d.startsWith(this.root + sep)) {
+      throw Object.assign(new Error('Invalid interior path.'), { status: 403 });
+    }
     mkdirSync(d, { recursive: true });
     return d;
   }
@@ -99,8 +109,9 @@ export class Store {
   }
 
   assetPath(interiorId, fileName) {
-    if (!/^[A-Za-z0-9._-]+$/.test(fileName)) return null;
-    const p = join(this.root, interiorId, fileName);
+    if (!UUID_RE.test(String(interiorId ?? '')) || !SAFE_FILENAME_RE.test(String(fileName ?? ''))) return null;
+    const p = resolve(this.root, interiorId, fileName);
+    if (!p.startsWith(this.root + sep)) return null;
     return existsSync(p) ? p : null;
   }
 
@@ -111,11 +122,15 @@ export class Store {
   }
 
   remove(id) {
+    if (!UUID_RE.test(String(id ?? ''))) return false;
     const rec = this.index.interiors[id];
     if (!rec) return false;
     delete this.index.interiors[id];
     this.save();
-    rmSync(join(this.root, id), { recursive: true, force: true });
+    const dir = resolve(this.root, id);
+    if (dir.startsWith(this.root + sep)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
     return true;
   }
 

@@ -1,12 +1,51 @@
 // Small HTTP helpers shared by the API modules.
 
-export const MAX_MODEL = 300 * 1024 * 1024;
-export const MAX_VIDEO = 2 * 1024 * 1024 * 1024;
+export const MAX_MODEL = Number(process.env.MAX_MODEL_BYTES) || 150 * 1024 * 1024;
+export const MAX_VIDEO = Number(process.env.MAX_VIDEO_BYTES) || 500 * 1024 * 1024;
 export const MIME = { '.glb': 'model/gltf-binary', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.json': 'application/json' };
+
+export const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.openstreetmap.org",
+  "connect-src 'self' blob: data: https://server.arcgisonline.com https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems",
+  "worker-src 'self' blob:",
+  "media-src 'self' blob:",
+  "font-src 'self' data:",
+  "frame-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
+export function applySecurityHeaders(req, res) {
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+  res.setHeader('permissions-policy', 'camera=(self), geolocation=(self), microphone=()');
+  res.setHeader('content-security-policy', CSP_HEADER);
+  if (req?.headers?.['x-forwarded-proto'] === 'https' || req?.socket?.encrypted) {
+    res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  }
+}
+
+export function getClientIp(req) {
+  const trustProxy = process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1';
+  if (trustProxy) {
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+    const xff = req.headers['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress ?? 'unknown';
+}
 
 export function send(res, status, body) {
   const data = typeof body === 'string' ? body : JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  });
   res.end(data);
 }
 

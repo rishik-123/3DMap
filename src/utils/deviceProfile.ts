@@ -128,31 +128,7 @@ export function detectBrowserSpecs(): HardwareSpecs {
   };
 }
 
-interface NodeSystemSpecs {
-  platform: string;
-  arch: string;
-  cpuCount: number;
-  cpuModel: string;
-  totalMemGb: number;
-  freeMemGb: number;
-}
-
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
-
-export async function fetchHostSpecs(baseSpecs: HardwareSpecs): Promise<HardwareSpecs | null> {
-  try {
-    const res = await fetch(`${API_BASE}/api/system-specs`);
-    if (!res.ok) return null;
-    const node = (await res.json()) as NodeSystemSpecs;
-    if (!node || typeof node.cpuCount !== 'number') return null;
-    return {
-      ...baseSpecs,
-      cpuCores: Math.min(baseSpecs.cpuCores, node.cpuCount) || node.cpuCount,
-      ramGb: node.totalMemGb,
-      platform: `${node.platform} (${node.arch})`,
-      source: 'node-os+browser',
-    };
-  } catch {
-    return null;
-  }
+export async function fetchHostSpecs(_baseSpecs: HardwareSpecs): Promise<HardwareSpecs | null> {
+  // Server telemetry (/api/system-specs) was removed to avoid exposing host OS/CPU/RAM details.
+  return null;
 }
