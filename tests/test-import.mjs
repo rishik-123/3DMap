@@ -10,7 +10,7 @@ const rd = (p) => readFileSync(p);
 const VIDEO = join(F.glb, '..', 'walkthrough-mpeg4.mp4');
 const J = { 'content-type': 'application/json' };
 
-await withServer(async ({ base, dataDir }) => {
+await withServer(async ({ base, dataDir, adminToken }) => {
   const g1 = (await upload(base, 'model', 'room.glb', rd(F.glb))).json;
   const rp = (await upload(base, 'model', 'room.roomplan.json', rd(F.roomplan))).json;
   const vid = existsSync(VIDEO) ? (await upload(base, 'video', 'walkthrough.mp4', rd(VIDEO))).json : null;
@@ -58,8 +58,9 @@ await withServer(async ({ base, dataDir }) => {
   }
   record(S, 'path traversal in file name blocked', (await fetch(`${base}/api/interiors/${first.id}/files/..%2F..%2Findex.json`)).status === 404);
 
-  const pr = await fetch(`${base}/api/interiors/${first.id}`, { method: 'PATCH', body: JSON.stringify({ rooms: [{ name: 'Kitchen', position: [1, 1, 1], videoStartSec: 12 }] }), headers: J });
+  const authJ = { ...J, authorization: `Bearer ${adminToken}` };
+  const pr = await fetch(`${base}/api/interiors/${first.id}`, { method: 'PATCH', body: JSON.stringify({ rooms: [{ name: 'Kitchen', position: [1, 1, 1], videoStartSec: 12 }] }), headers: authJ });
   record(S, 'room labels editable in-app (PATCH)', pr.status === 200 && (await pr.json()).rooms[0].name === 'Kitchen');
-  const xs = await fetch(`${base}/api/interiors/${first.id}`, { method: 'PATCH', body: JSON.stringify({ rooms: [{ name: '<img src=x onerror=1>' }] }), headers: J });
+  const xs = await fetch(`${base}/api/interiors/${first.id}`, { method: 'PATCH', body: JSON.stringify({ rooms: [{ name: '<img src=x onerror=1>' }] }), headers: authJ });
   record(S, 'room names are sanitised', !(await xs.json()).rooms[0].name.includes('<'));
 });
